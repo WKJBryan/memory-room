@@ -8,10 +8,10 @@
     ["Other", "Others"]
   ];
   const TINT = {
-    Rick: "#ff3b6b",
-    Morty: "#3ee0ff",
-    Family: "#ff4ad8",
-    Other: "#5dff6a"
+    Rick: "#ff4d93",
+    Morty: "#2fd6ff",
+    Family: "#ff6ec8",
+    Other: "#ff4d62"
   };
   const rack = {
     rows: 1,
@@ -180,7 +180,7 @@
     const reserve = Math.round(Math.min(height * 0.24, phone ? 132 : 176));
     if (n === 1) {
       const vialH = Math.round(Math.min(height * 0.42, phone ? 148 : 220));
-      const vialW = Math.round(vialH / 1.36);
+      const vialW = Math.round(vialH / 2.2);
       return {
         rows: 1, cols: 1, step: 0, flat: true, packed: false, origin: 0,
         vialW, vialH, rowPitch: vialH, radius: 0, persp: 1400, k: 0.5,
@@ -192,32 +192,39 @@
     else if (n <= 10) rows = 2;
     else if (n <= 24) rows = 3;
     else if (n <= 70) rows = 4;
-    else rows = Math.min(phone ? 8 : 7, Math.max(phone ? 6 : 5, Math.round(height / (phone ? 96 : 128))));
+    else rows = Math.min(phone ? 7 : 6, Math.max(phone ? 5 : 4, Math.round(height / (phone ? 118 : 148))));
     rows = Math.max(1, Math.min(rows, n));
     const cols = Math.ceil(n / rows);
     const packed = cols >= 10;
     const step = packed ? 360 / cols : Math.min(16, 70 / Math.max(1, cols - 1));
     const origin = packed ? 0 : (cols - 1) / 2;
     const half = Math.min(step * 0.47, 4.9);
-    const projWant = Math.max(34, Math.min(phone ? 62 : 116, width / (phone ? 7.2 : 12.6)));
+    const projWant = Math.max(26, Math.min(phone ? 44 : 72, width / (phone ? 8.6 : 18)));
     const cam = solveCamera(width, projWant, half);
     const e = cam.edge * Math.PI / 180;
     const persp = (width / 2) * (1 + cam.k * Math.cos(e)) / (cam.k * Math.sin(e));
     const radius = cam.k * persp;
     const slot = 2 * radius * Math.sin((step * Math.PI / 180) / 2);
     const vialW = Math.max(26, Math.round(2 * radius * Math.sin(half * Math.PI / 180)));
-    let vialH = Math.round(vialW * 1.36);
-    let rowPitch = Math.round(vialH * 1.14);
+    let vialH = Math.round(vialW * 2.2);
+    let rowPitch = Math.round(vialH * 1.08);
     const scale = 1 / (1 + cam.k);
     if (rows * rowPitch * scale < height * 1.04) {
-      rowPitch = Math.round((height * 1.16) / rows / scale);
-      vialH = Math.round(Math.min(vialW * 1.72, rowPitch * 0.88));
+      rowPitch = Math.round((height * 1.12) / rows / scale);
+      vialH = Math.round(Math.min(vialW * 2.45, rowPitch * 0.92));
     }
     return {
       rows, cols, step, flat: false, packed, origin,
       vialW, vialH, rowPitch, radius, persp, k: cam.k,
       slot, tilt: phone ? 5 : 7, phone, reserve
     };
+  }
+
+  function tubeTint(index, rows) {
+    const row = index % rows;
+    const col = Math.floor(index / rows);
+    if ((col * 3 + row) % 9 === 0) return "#ff3a58";
+    return (col + row) % 2 ? "#ff4d93" : "#2fd6ff";
   }
 
   function handTurn(pixels) {
@@ -268,8 +275,8 @@
     const list = visible();
     empty.hidden = list.length > 0;
     const metrics = rackSize(list.length);
-    const chips = list.map((chip) => {
-      const tint = TINT[chip.kind] || TINT.Other;
+    const chips = list.map((chip, index) => {
+      const tint = tubeTint(index, metrics.rows);
       const label = chip.short || chip.name;
       const shot = window.MEMORY_ART ? window.MEMORY_ART.src(chip, 0) : "";
       return `<button type="button" class="chip" data-id="${esc(chip.id)}" style="--tint:${tint}" aria-label="${esc(chip.name)}" title="${esc(chip.name)}">
@@ -603,6 +610,15 @@
     return (space > 80 ? cut.slice(0, space) : cut).trim() + ".";
   }
 
+  function storyText(chip) {
+    const banned = /\b(sex|sexual|nude|naked|porn|affair)\b/i;
+    const beats = memoryBeats(chip.story).filter((part) => !banned.test(part));
+    if (beats.length) return beats.join(" ");
+    const line = String(chip.line || "").replace(/\s+/g, " ").trim();
+    if (line && !banned.test(line)) return line;
+    return "";
+  }
+
   function spokenBits(chip) {
     const bits = [];
     const push = (text, who) => {
@@ -715,6 +731,8 @@
     spillImg.src = src;
     void spillImg.offsetWidth;
     spillImg.style.animation = "";
+    const liveShot = orbit.querySelector(".chip.is-live .shot");
+    if (liveShot && liveShot.getAttribute("src") !== src) liveShot.src = src;
   }
 
   function openSpill(chip) {
@@ -722,11 +740,17 @@
     state.frames = framesFor(chip);
     state.frame = 0;
     spill.hidden = false;
-    spill.style.setProperty("--tint", TINT[chip.kind] || TINT.Other);
+    const liveEl = orbit.querySelector(".chip.is-live");
+    const tube = liveEl && liveEl.style.getPropertyValue("--tint");
+    spill.style.setProperty("--tint", tube || TINT[chip.kind] || TINT.Other);
     spill.setAttribute("aria-hidden", "false");
     spill.classList.add("is-open");
     if (spillImg) spillImg.alt = chip.name;
     paintFrame(0);
+    const taleName = document.getElementById("tale-name");
+    const taleStory = document.getElementById("tale-story");
+    if (taleName) taleName.textContent = chip.name;
+    if (taleStory) taleStory.textContent = storyText(chip);
     if (whisper) whisper.textContent = "";
     clearInterval(state.frameTimer);
     state.frameTimer = setInterval(() => {
@@ -751,8 +775,7 @@
       utterance.rate = 1.02;
       utterance.onstart = () => {
         state.heard = true;
-        if (state.liveId !== id || !whisper) return;
-        whisper.textContent = bit.who + ". " + bit.text;
+        if (state.liveId !== id) return;
         if (state.frames.length) paintFrame(index);
       };
       at += 1;

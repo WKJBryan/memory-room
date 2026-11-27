@@ -1,4 +1,4 @@
-/* Mind blower room. Camera inside a cylinder of short capsules. */
+/* Mind blower room. Camera inside a cylinder of slim glowing tubes. */
 
 :root {
   --bg: #07080d;
@@ -22,8 +22,8 @@ body {
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   color-scheme: dark;
   background:
-    radial-gradient(120% 80% at 50% 30%, #121814 0%, #07080d 62%),
-    var(--bg);
+    radial-gradient(120% 80% at 50% 18%, #12343e 0%, #071016 58%),
+    #071016;
   color: var(--ink);
   font-family: var(--sans);
   font-size: 16px;
@@ -49,7 +49,7 @@ body {
   align-items: center;
   gap: 16px;
   padding: 12px 18px 8px;
-  background: linear-gradient(#141820, #0c0e13);
+  background: linear-gradient(#102028, #0a1418);
   border-bottom: 1px solid rgba(255, 255, 255, .08);
 }
 
@@ -174,8 +174,8 @@ body {
   touch-action: none;
   user-select: none;
   background:
-    radial-gradient(ellipse 90% 70% at 50% 42%, rgba(64, 96, 74, .2), transparent 58%),
-    linear-gradient(#101612, #070908 68%);
+    radial-gradient(ellipse 55% 28% at 50% 0%, rgba(110, 236, 255, .18), transparent 70%),
+    radial-gradient(ellipse 90% 78% at 50% 46%, #14343e 0%, #0c1c24 46%, #071016 100%);
 }
 
 .scene {
@@ -215,7 +215,7 @@ body {
   right: 6%;
   bottom: 0;
   height: 28%;
-  background: linear-gradient(#323a36, #141816);
+  background: linear-gradient(#1a3c46, #0c181c);
   border-radius: 12px 12px 0 0;
   box-shadow: 0 -10px 24px rgba(0, 0, 0, .35);
 }
@@ -226,7 +226,7 @@ body {
   right: 16%;
   bottom: 22%;
   height: 42%;
-  background: linear-gradient(#3c4642, #1a201e);
+  background: linear-gradient(#24525c, #102028);
   border-radius: 16px 16px 6px 6px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
 }
@@ -313,7 +313,7 @@ body {
   transform: translate(-50%, -50%);
   pointer-events: none;
   background:
-    linear-gradient(180deg, #18211c 0%, #0c100e 46%, #141c18 100%);
+    linear-gradient(180deg, #1a4450 0%, #0c242c 48%, #163840 100%);
 }
 
 .ledge {
@@ -326,9 +326,9 @@ body {
   transform: translateX(-50%);
   pointer-events: none;
   border-radius: 2px;
-  background: linear-gradient(#c8d4cc, #5d7268 16%, #24302a 48%, #101612);
+  background: linear-gradient(#1e5562, #0e303a 18%, #0a1e26 50%, #07141a);
   box-shadow:
-    0 0 10px rgba(150, 255, 190, .35),
+    0 0 10px rgba(90, 230, 255, .28),
     0 8px 12px rgba(0, 0, 0, .45);
 }
 
@@ -339,8 +339,8 @@ body {
   right: 0;
   top: 0;
   height: 2px;
-  background: #e7fff1;
-  box-shadow: 0 0 8px #8dffb4, 0 0 16px rgba(90, 255, 150, .75);
+  background: #d9fbff;
+  box-shadow: 0 0 8px #7ef6ff, 0 0 16px rgba(80, 240, 255, .7);
 }
 
 .vial {
@@ -354,34 +354,57 @@ body {
 }
 
 .cap {
-  width: 42%;
-  height: 13%;
-  min-height: 4px;
+  width: 46%;
+  height: 8%;
+  min-height: 5px;
+  margin-bottom: -3%;
   border-radius: 3px 3px 1px 1px;
-  background: linear-gradient(#3a3e48, #0a0c10);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
-  z-index: 1;
+  background: linear-gradient(#3a4452, #12161c 55%, #07090c);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .4),
+    0 1px 0 #05070a;
+  z-index: 4;
 }
 
 .liquid {
   position: relative;
-  width: 90%;
+  width: 74%;
   flex: 1;
-  margin-top: -1px;
+  margin-top: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 2px 1px 6%;
+  justify-content: flex-end;
+  padding: 8% 4% 10%;
   text-align: center;
-  border-radius: 38% 38% 46% 46% / 22% 22% 32% 32%;
+  border-radius: 50% / 14%;
   background:
-    linear-gradient(100deg, rgba(255, 255, 255, .72), rgba(255, 255, 255, 0) 28%, rgba(0, 0, 0, .22) 100%),
-    radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--tint) 55%, white), var(--tint) 42%, color-mix(in srgb, var(--tint) 35%, #05060a));
+    linear-gradient(180deg, color-mix(in srgb, var(--tint) 72%, white) 0%, var(--tint) 22%, color-mix(in srgb, var(--tint) 62%, #140810) 100%);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, .78),
-    inset 0 -10px 12px rgba(0, 0, 0, .28),
-    0 0 12px color-mix(in srgb, var(--tint) 85%, transparent);
+    inset 3px 0 0 rgba(255, 255, 255, .72),
+    inset -7px 0 10px rgba(0, 0, 0, .35),
+    inset 0 -12px 14px rgba(0, 0, 0, .28),
+    inset 0 0 0 1px rgba(255, 255, 255, .55),
+    0 0 10px color-mix(in srgb, var(--tint) 88%, transparent),
+    0 0 18px color-mix(in srgb, var(--tint) 42%, transparent);
+}
+
+.liquid::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 30%;
+  bottom: 16%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .7);
+  box-shadow:
+    7px -16px 0 -1px rgba(255, 255, 255, .55),
+    -1px -30px 0 -1.5px rgba(255, 255, 255, .45),
+    8px -46px 0 -0.5px rgba(255, 255, 255, .4),
+    2px -62px 0 -2px rgba(255, 255, 255, .35);
+  pointer-events: none;
 }
 
 .liquid .shot {
@@ -392,23 +415,27 @@ body {
   object-fit: cover;
   object-position: center 32%;
   z-index: 0;
+  opacity: 0;
+  transform: scale(1.28);
+  transition: opacity 700ms ease, transform 800ms cubic-bezier(.16, .84, .24, 1);
 }
 
 .liquid::after {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 3;
   pointer-events: none;
+  border-radius: inherit;
   background:
-    linear-gradient(100deg, rgba(255, 255, 255, .42), transparent 32%),
-    linear-gradient(180deg, color-mix(in srgb, var(--tint) 28%, transparent), transparent 48%);
+    linear-gradient(100deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 18%, rgba(255, 255, 255, .05) 46%, rgba(0, 0, 0, .18) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 22%);
 }
 
 .arc {
   position: absolute;
   inset: 10% 22%;
-  z-index: 3;
+  z-index: 5;
   pointer-events: none;
   opacity: 0;
   background: #fff;
@@ -428,9 +455,15 @@ body {
 
 .chip.is-live .liquid {
   box-shadow:
+    inset 3px 0 0 rgba(255, 255, 255, .85),
+    inset -7px 0 10px rgba(0, 0, 0, .28),
     inset 0 0 0 1px #fff,
-    inset 0 0 18px color-mix(in srgb, var(--tint) 70%, white),
-    0 0 22px color-mix(in srgb, var(--tint) 90%, white);
+    0 0 16px color-mix(in srgb, var(--tint) 90%, white),
+    0 0 28px color-mix(in srgb, var(--tint) 70%, white);
+}
+
+.chip.is-live .liquid::before {
+  animation: rise 2.4s linear infinite;
 }
 
 .chip.is-live .arc {
@@ -439,7 +472,9 @@ body {
 }
 
 .chip.is-live .shot {
-  animation: flask-open 1s ease both;
+  opacity: 1;
+  transform: none;
+  animation: none;
 }
 
 @keyframes zap {
@@ -451,6 +486,11 @@ body {
 @keyframes flask-open {
   from { transform: scale(1.7); filter: grayscale(0.85) brightness(1.8); }
   to { transform: none; filter: none; }
+}
+
+@keyframes rise {
+  from { transform: translateY(8px); }
+  to { transform: translateY(-14px); }
 }
 
 .spill,
@@ -506,23 +546,40 @@ body {
   animation: zap 0.16s steps(3, end) infinite;
 }
 
-.whisper {
+.tale {
   margin: 8px auto 0;
-  max-width: 38em;
-  min-height: 2.6em;
+  max-width: 36em;
+  max-height: 22vh;
+  overflow: hidden;
   text-align: center;
-  color: #f3fff8;
+  color: #f7fbff;
+  text-shadow: 0 1px 2px #000, 0 2px 12px #000;
+}
+
+.tale-name {
+  margin: 0 0 4px;
+  font-family: var(--stamp);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.tale-story {
+  margin: 0;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.35;
-  text-shadow: 0 2px 10px #000;
 }
+
+.whisper:empty { display: none; }
 
 body:has(.stage.reading) .spill { opacity: 0; }
 
 .liquid strong {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   opacity: 0;
   font-family: var(--stamp);
   letter-spacing: 0;
@@ -543,8 +600,9 @@ body:has(.stage.reading) .spill { opacity: 0; }
 
 .chip.is-front .liquid {
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, .92),
-    inset 0 -10px 12px rgba(0, 0, 0, .22),
+    inset 3px 0 0 rgba(255, 255, 255, .8),
+    inset -7px 0 10px rgba(0, 0, 0, .3),
+    inset 0 0 0 1px rgba(255, 255, 255, .85),
     0 0 16px color-mix(in srgb, var(--tint) 90%, transparent);
 }
 
@@ -872,13 +930,16 @@ body:has(.stage.reading) .hint { visibility: hidden; }
   .memory { padding-left: 16px; padding-right: 16px; }
   .face { width: 64px; }
   .face img { width: 56px; height: 56px; }
-  .spill { top: 4%; width: min(340px, 88vw); }
-  .whisper { font-size: 13px; }
+  .spill { top: 3%; width: min(340px, 88vw); }
+  .spill-glass { max-height: 148px; }
+  .tale { max-height: 22vh; margin-top: 6px; }
+  .tale-name { font-size: 17px; }
+  .tale-story { font-size: 13px; line-height: 1.3; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .chip { transition: none; }
-  .flash, .seen img, .arc, .spill-arc, .chip.is-live .shot, .spill-glass img { animation: none; }
+  .flash, .seen img, .arc, .spill-arc, .chip.is-live .liquid::before, .spill-glass img { animation: none; }
   .flash { opacity: 0; }
-  .spill { transition: none; }
+  .spill, .liquid .shot { transition: none; }
 }

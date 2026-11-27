@@ -407,7 +407,8 @@ body {
   pointer-events: none;
 }
 
-.liquid .shot {
+.liquid .shot,
+.liquid .reel {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -416,8 +417,8 @@ body {
   object-position: center 32%;
   z-index: 0;
   opacity: 0;
-  transform: scale(1.28);
-  transition: opacity 700ms ease, transform 800ms cubic-bezier(.16, .84, .24, 1);
+  transition: opacity 680ms ease;
+  transition-delay: var(--lag, 0s);
 }
 
 .liquid::after {
@@ -428,8 +429,7 @@ body {
   pointer-events: none;
   border-radius: inherit;
   background:
-    linear-gradient(100deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 18%, rgba(255, 255, 255, .05) 46%, rgba(0, 0, 0, .18) 100%),
-    linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 22%);
+    linear-gradient(100deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 14%, transparent 42%, rgba(0, 0, 0, .16) 100%);
 }
 
 .arc {
@@ -471,10 +471,19 @@ body {
   animation-duration: 0.18s;
 }
 
-.chip.is-live .shot {
+.chip.is-near .shot,
+.chip.is-near .reel {
   opacity: 1;
-  transform: none;
-  animation: none;
+}
+
+.chip.is-near .shot {
+  animation: memory-drift var(--drift, 5s) ease-in-out infinite alternate;
+  animation-delay: var(--lag, 0s);
+}
+
+@keyframes memory-drift {
+  from { transform: scale(1.04) translate3d(-1.5%, 0, 0); }
+  to { transform: scale(1.12) translate3d(1.5%, -1.5%, 0); }
 }
 
 @keyframes zap {
@@ -525,7 +534,8 @@ body {
     inset 0 0 36px color-mix(in srgb, var(--tint, #9ff) 55%, transparent);
 }
 
-.spill-glass img {
+.spill-glass img,
+.spill-glass video {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -729,7 +739,8 @@ body:has(.stage.reading) .spill { opacity: 0; }
   margin: 0;
 }
 
-.seen img {
+.seen img,
+.seen video {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -939,7 +950,7 @@ body:has(.stage.reading) .hint { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .chip { transition: none; }
-  .flash, .seen img, .arc, .spill-arc, .chip.is-live .liquid::before, .spill-glass img { animation: none; }
+  .flash, .seen img, .seen video, .arc, .spill-arc, .chip.is-live .liquid::before, .chip.is-near .shot, .spill-glass img, .spill-glass video { animation: none; }
   .flash { opacity: 0; }
-  .spill, .liquid .shot { transition: none; }
+  .spill, .liquid .shot, .liquid .reel { transition: none; }
 }

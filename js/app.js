@@ -74,6 +74,7 @@
 
   const spill = document.getElementById("spill");
   const spillImg = document.getElementById("spill-img");
+  const spillVid = document.getElementById("spill-vid");
   const whisper = document.getElementById("whisper");
   const voicesBtn = document.getElementById("voices");
 
@@ -220,6 +221,13 @@
     };
   }
 
+  function mixOf(id) {
+    let hash = 0;
+    const text = String(id || "");
+    for (let i = 0; i < text.length; i += 1) hash = (hash * 33 + text.charCodeAt(i)) >>> 0;
+    return hash;
+  }
+
   function tubeTint(index, rows) {
     const row = index % rows;
     const col = Math.floor(index / rows);
@@ -279,13 +287,19 @@
       const tint = tubeTint(index, metrics.rows);
       const label = chip.short || chip.name;
       const shot = window.MEMORY_ART ? window.MEMORY_ART.src(chip, 0) : "";
-      return `<button type="button" class="chip" data-id="${esc(chip.id)}" style="--tint:${tint}" aria-label="${esc(chip.name)}" title="${esc(chip.name)}">
+      const motion = window.MEMORY_ART && window.MEMORY_ART.video ? window.MEMORY_ART.video(chip) : "";
+      const mix = mixOf(chip.id);
+      const lag = ((mix % 46) / 100).toFixed(2);
+      const drift = (3.2 + (mix % 30) / 10).toFixed(2);
+      const focus = ["center 28%", "42% 36%", "58% 40%", "center 48%", "34% 52%"][mix % 5];
+      return `<button type="button" class="chip" data-id="${esc(chip.id)}" style="--tint:${tint};--lag:${lag}s;--drift:${drift}s" aria-label="${esc(chip.name)}" title="${esc(chip.name)}">
         <span class="plate"></span>
         <span class="ledge"></span>
         <span class="vial">
           <span class="cap"></span>
           <span class="liquid">
-            ${shot ? `<img class="shot" alt="" src="${esc(shot)}">` : ""}
+            ${shot ? `<img class="shot" alt="" data-src="${esc(shot)}" style="object-position:${focus}">` : ""}
+            ${motion ? `<video class="reel" muted playsinline loop preload="none" data-src="${esc(motion)}"></video>` : ""}
             <span class="arc" aria-hidden="true"></span>
             <span class="arc b" aria-hidden="true"></span>
             <strong style="${stampStyle(label, Math.round(metrics.vialW * 0.8))}">${esc(label)}</strong>
@@ -347,6 +361,10 @@
       el.style.visibility = hidden ? "hidden" : "visible";
       el.style.pointerEvents = hidden ? "none" : "auto";
       const onFront = col === frontCol && !hidden;
+      const near = !hidden && (rack.flat || Math.abs(logical) < 42);
+      const wasNear = el.classList.contains("is-near");
+      el.classList.toggle("is-near", near);
+      if (near !== wasNear) armMedia(el, near);
       el.classList.toggle("is-front", onFront);
       el.classList.toggle("is-open", state.openId === el.dataset.id);
       el.setAttribute("aria-expanded", state.openId === el.dataset.id ? "true" : "false");
@@ -540,6 +558,7 @@
     read.style.setProperty("--tint", TINT[chip.kind] || TINT.Other);
     stage.classList.add("reading");
     const src = frameSrc(chip, stops, beat);
+    const motion = beat === 0 && window.MEMORY_ART && window.MEMORY_ART.video ? window.MEMORY_ART.video(chip) : "";
     speakVisor(stop.text, stop.withName || chip.short || chip.name, chip.id + ":" + beat);
     const focus = ["50% 46%", "50% 28%", "42% 50%", "62% 40%", "50% 62%"][beat % 5];
     const caption = stop.withName || chip.name;
@@ -549,7 +568,7 @@
     }).join("");
     read.innerHTML = `
       <figure class="seen">
-        ${src ? `<img src="${esc(src)}" alt="${esc(caption)}" style="object-position:${focus}">` : ""}
+        ${motion ? `<video src="${esc(motion)}" muted playsinline autoplay loop></video>` : (src ? `<img src="${esc(src)}" alt="${esc(caption)}" style="object-position:${focus}">` : "")}
       </figure>
       <div class="flash" aria-hidden="true"></div>
       <div class="bezel" aria-hidden="true"></div>
@@ -703,36 +722,54 @@
   function parkSpill() {
     hush();
     clearInterval(state.frameTimer);
+    if (spillVid) spillVid.pause();
     if (!spill) return;
     spill.classList.remove("is-open");
     spill.setAttribute("aria-hidden", "true");
   }
 
-  function framesFor(chip) {
-    if (!window.MEMORY_ART) return [];
-    const out = [];
-    for (let i = 0; i < 4; i += 1) {
-      const src = window.MEMORY_ART.src(chip, i);
-      if (src && !out.includes(src)) out.push(src);
+  function armMedia(el, near) {
+    const shot = el.querySelector(".shot");
+    const reel = el.querySelector(".reel");
+    if (shot && near && shot.dataset.src && !shot.getAttribute("src")) {
+      shot.addEventListener("error", () => shot.removeAttribute("src"), { once: true });
+      shot.src = shot.dataset.src;
     }
-    (Array.isArray(chip.with) ? chip.with : []).slice(0, 2).forEach((id) => {
-      const other = byId(id);
-      if (!other || !window.MEMORY_ART) return;
-      const src = window.MEMORY_ART.src(other, 0);
-      if (src && !out.includes(src)) out.push(src);
-    });
-    return out;
+    if (!reel) return;
+    if (!near) {
+      if (!reel.paused) reel.pause();
+      return;
+    }
+    if (reel.dataset.src && !reel.getAttribute("src")) reel.src = reel.dataset.src;
+    const kick = () => {
+      if (!reel.dataset.primed && Number.isFinite(reel.duration) && reel.duration > 0.4) {
+        reel.currentTime = Math.random() * reel.duration * 0.85;
+        reel.dataset.primed = "1";
+      }
+      reel.play().catch(() => {});
+    };
+    if (reel.readyState >= 1) kick();
+    else reel.addEventListener("loadedmetadata", kick, { once: true });
   }
 
-  function paintFrame(index) {
+  function framesFor(chip) {
+    const src = window.MEMORY_ART ? window.MEMORY_ART.src(chip, 0) : "";
+    return src ? [src] : [];
+  }
+
+  function paintFrame() {
     if (!spillImg || !state.frames.length) return;
-    const src = state.frames[index % state.frames.length];
-    spillImg.style.animation = "none";
-    spillImg.src = src;
-    void spillImg.offsetWidth;
-    spillImg.style.animation = "";
+    const glass = spill && spill.querySelector(".spill-glass");
+    const src = state.frames[0];
+    spillImg.hidden = false;
+    if (glass) glass.hidden = false;
+    spillImg.onerror = () => {
+      spillImg.hidden = true;
+      if (glass) glass.hidden = true;
+    };
+    if (spillImg.getAttribute("src") !== src) spillImg.src = src;
     const liveShot = orbit.querySelector(".chip.is-live .shot");
-    if (liveShot && liveShot.getAttribute("src") !== src) liveShot.src = src;
+    if (liveShot && liveShot.dataset.src && !liveShot.getAttribute("src")) liveShot.src = liveShot.dataset.src;
   }
 
   function openSpill(chip) {
@@ -746,18 +783,38 @@
     spill.setAttribute("aria-hidden", "false");
     spill.classList.add("is-open");
     if (spillImg) spillImg.alt = chip.name;
-    paintFrame(0);
     const taleName = document.getElementById("tale-name");
     const taleStory = document.getElementById("tale-story");
     if (taleName) taleName.textContent = chip.name;
     if (taleStory) taleStory.textContent = storyText(chip);
     if (whisper) whisper.textContent = "";
     clearInterval(state.frameTimer);
-    state.frameTimer = setInterval(() => {
-      if (!state.frames.length) return;
-      state.frame = (state.frame + 1) % state.frames.length;
-      paintFrame(state.frame);
-    }, 1600);
+    const motion = window.MEMORY_ART && window.MEMORY_ART.video ? window.MEMORY_ART.video(chip) : "";
+    if (motion && spillVid) {
+      if (spillImg) spillImg.hidden = true;
+      spillVid.hidden = false;
+      if (spillVid.getAttribute("src") !== motion) {
+        spillVid.src = motion;
+        spillVid.dataset.primed = "";
+      }
+      const kick = () => {
+        if (!spillVid.dataset.primed && Number.isFinite(spillVid.duration) && spillVid.duration > 0.4) {
+          spillVid.currentTime = Math.random() * spillVid.duration * 0.8;
+          spillVid.dataset.primed = "1";
+        }
+        spillVid.play().catch(() => {});
+      };
+      if (spillVid.readyState >= 1) kick();
+      else spillVid.addEventListener("loadedmetadata", kick, { once: true });
+      return;
+    }
+    if (spillVid) {
+      spillVid.pause();
+      spillVid.hidden = true;
+    }
+    if (spillImg) spillImg.hidden = false;
+    state.frames = framesFor(chip);
+    paintFrame();
   }
 
   function sayBits(id, bits) {
@@ -775,8 +832,6 @@
       utterance.rate = 1.02;
       utterance.onstart = () => {
         state.heard = true;
-        if (state.liveId !== id) return;
-        if (state.frames.length) paintFrame(index);
       };
       at += 1;
       utterance.onend = () => step();

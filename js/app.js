@@ -740,8 +740,12 @@
       if (!reel.paused) reel.pause();
       return;
     }
-    if (reel.dataset.src && !reel.getAttribute("src")) reel.src = reel.dataset.src;
+    if (reel.dataset.src && !reel.getAttribute("src")) {
+      reel.preload = "metadata";
+      reel.src = reel.dataset.src;
+    }
     const kick = () => {
+      if (!el.classList.contains("is-near")) return;
       if (!reel.dataset.primed && Number.isFinite(reel.duration) && reel.duration > 0.4) {
         reel.currentTime = Math.random() * reel.duration * 0.85;
         reel.dataset.primed = "1";

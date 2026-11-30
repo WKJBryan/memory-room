@@ -286,7 +286,8 @@
     const chips = list.map((chip, index) => {
       const tint = tubeTint(index, metrics.rows);
       const label = chip.short || chip.name;
-      const shot = window.MEMORY_ART ? window.MEMORY_ART.src(chip, 0) : "";
+      const frames = window.MEMORY_ART && window.MEMORY_ART.frames ? window.MEMORY_ART.frames(chip) : [];
+      const shot = frames[0] || (window.MEMORY_ART ? window.MEMORY_ART.src(chip, 0) : "");
       const motion = window.MEMORY_ART && window.MEMORY_ART.video ? window.MEMORY_ART.video(chip) : "";
       const mix = mixOf(chip.id);
       const lag = ((mix % 46) / 100).toFixed(2);
@@ -298,7 +299,7 @@
         <span class="vial">
           <span class="cap"></span>
           <span class="liquid">
-            ${shot ? `<img class="shot" alt="" data-src="${esc(shot)}" style="object-position:${focus}">` : ""}
+            ${shot ? `<img class="shot" alt="" data-src="${esc(shot)}"${frames.length > 1 ? ` data-frames="${esc(frames.join("|"))}"` : ""} style="object-position:${focus}">` : ""}
             ${motion ? `<video class="reel" muted playsinline loop preload="none" data-src="${esc(motion)}"></video>` : ""}
             <span class="arc" aria-hidden="true"></span>
             <span class="arc b" aria-hidden="true"></span>
@@ -504,14 +505,15 @@
 
   function memoryBeats(text) {
     const parts = String(text || "")
+      .replace(/\b(Dr|Mr|Mrs|Ms|Jr|Sr|St|M)\./g, "$1\u0000")
       .split(/(?<=[.!?])\s+/)
-      .map((part) => part.trim())
+      .map((part) => part.replace(/\u0000/g, ".").trim())
       .filter((part) => part.length > 1);
     return parts.slice(0, 6);
   }
 
   function lifeStops(chip) {
-    const own = memoryBeats(chip.story);
+    const own = partLines(chip);
     const stops = (own.length ? own : [chip.line || chip.name]).map((text) => ({
       text,
       withName: "",
@@ -629,9 +631,14 @@
     return (space > 80 ? cut.slice(0, space) : cut).trim() + ".";
   }
 
+  function partLines(chip) {
+    const banned = /\b(sex|sexual|nude|naked|porn|affair)\b/i;
+    return memoryBeats(chip.story).filter((part) => !banned.test(part));
+  }
+
   function storyText(chip) {
     const banned = /\b(sex|sexual|nude|naked|porn|affair)\b/i;
-    const beats = memoryBeats(chip.story).filter((part) => !banned.test(part));
+    const beats = partLines(chip);
     if (beats.length) return beats.join(" ");
     const line = String(chip.line || "").replace(/\s+/g, " ").trim();
     if (line && !banned.test(line)) return line;
@@ -728,24 +735,21 @@
     spill.setAttribute("aria-hidden", "true");
   }
 
-  function armMedia(el, near) {
-    const shot = el.querySelector(".shot");
-    const reel = el.querySelector(".reel");
-    if (shot && near && shot.dataset.src && !shot.getAttribute("src")) {
-      shot.addEventListener("error", () => shot.removeAttribute("src"), { once: true });
-      shot.src = shot.dataset.src;
-    }
-    if (!reel) return;
-    if (!near) {
-      if (!reel.paused) reel.pause();
-      return;
-    }
-    if (reel.dataset.src && !reel.getAttribute("src")) {
+  function frameList(shot) {
+    if (!shot) return [];
+    if (shot.dataset.frames) return shot.dataset.frames.split("|").filter(Boolean);
+    return shot.dataset.src ? [shot.dataset.src] : [];
+  }
+
+  function playReel(reel) {
+    if (!reel || !reel.dataset.src) return;
+    reel.hidden = false;
+    if (!reel.getAttribute("src")) {
       reel.preload = "metadata";
       reel.src = reel.dataset.src;
     }
     const kick = () => {
-      if (!el.classList.contains("is-near")) return;
+      if (reel.hidden) return;
       if (!reel.dataset.primed && Number.isFinite(reel.duration) && reel.duration > 0.4) {
         reel.currentTime = Math.random() * reel.duration * 0.85;
         reel.dataset.primed = "1";
@@ -756,7 +760,58 @@
     else reel.addEventListener("loadedmetadata", kick, { once: true });
   }
 
+  function showTubeFrame(el, index) {
+    const shot = el.querySelector(".shot");
+    const reel = el.querySelector(".reel");
+    const frames = frameList(shot);
+    if (!shot || !frames.length || !el.classList.contains("is-near")) return;
+    const at = ((index % frames.length) + frames.length) % frames.length;
+    const src = frames[at];
+    if (shot.getAttribute("src") !== src) {
+      shot.addEventListener("error", () => shot.removeAttribute("src"), { once: true });
+      shot.src = src;
+    }
+    if (!reel) return;
+    if (at === 0 && reel.dataset.src) playReel(reel);
+    else {
+      if (!reel.paused) reel.pause();
+      reel.hidden = true;
+    }
+  }
+
+  function armMedia(el, near) {
+    const shot = el.querySelector(".shot");
+    const reel = el.querySelector(".reel");
+    if (!near) {
+      if (el._frameTimer) {
+        clearInterval(el._frameTimer);
+        el._frameTimer = 0;
+      }
+      if (reel && !reel.paused) reel.pause();
+      return;
+    }
+    const frames = frameList(shot);
+    if (shot && frames.length && !shot.getAttribute("src")) {
+      const start = frames.length > 1 && !reducedMotion() ? Math.floor(Math.random() * frames.length) : 0;
+      el.dataset.frame = String(start);
+    }
+    if (frames.length) showTubeFrame(el, Number(el.dataset.frame) || 0);
+    else if (reel) playReel(reel);
+    if (frames.length > 1 && !el._frameTimer && !reducedMotion()) {
+      const stepMs = 2600 + (mixOf(el.dataset.id) % 16) * 110;
+      el._frameTimer = setInterval(() => {
+        const next = (Number(el.dataset.frame) || 0) + 1;
+        el.dataset.frame = String(next);
+        showTubeFrame(el, next);
+      }, stepMs);
+    }
+  }
+
   function framesFor(chip) {
+    if (window.MEMORY_ART && window.MEMORY_ART.frames) {
+      const list = window.MEMORY_ART.frames(chip);
+      if (list && list.length) return list;
+    }
     const src = window.MEMORY_ART ? window.MEMORY_ART.src(chip, 0) : "";
     return src ? [src] : [];
   }
@@ -764,44 +819,22 @@
   function paintFrame() {
     if (!spillImg || !state.frames.length) return;
     const glass = spill && spill.querySelector(".spill-glass");
-    const src = state.frames[0];
-    spillImg.hidden = false;
-    if (glass) glass.hidden = false;
-    spillImg.onerror = () => {
-      spillImg.hidden = true;
-      if (glass) glass.hidden = true;
-    };
-    if (spillImg.getAttribute("src") !== src) spillImg.src = src;
-    const liveShot = orbit.querySelector(".chip.is-live .shot");
-    if (liveShot && liveShot.dataset.src && !liveShot.getAttribute("src")) liveShot.src = liveShot.dataset.src;
-  }
-
-  function openSpill(chip) {
-    if (!spill) return;
-    state.frames = framesFor(chip);
-    state.frame = 0;
-    spill.hidden = false;
-    const liveEl = orbit.querySelector(".chip.is-live");
-    const tube = liveEl && liveEl.style.getPropertyValue("--tint");
-    spill.style.setProperty("--tint", tube || TINT[chip.kind] || TINT.Other);
-    spill.setAttribute("aria-hidden", "false");
-    spill.classList.add("is-open");
-    if (spillImg) spillImg.alt = chip.name;
-    const taleName = document.getElementById("tale-name");
-    const taleStory = document.getElementById("tale-story");
-    if (taleName) taleName.textContent = chip.name;
-    if (taleStory) taleStory.textContent = storyText(chip);
-    if (whisper) whisper.textContent = "";
-    clearInterval(state.frameTimer);
-    const motion = window.MEMORY_ART && window.MEMORY_ART.video ? window.MEMORY_ART.video(chip) : "";
+    const at = ((state.frame % state.frames.length) + state.frames.length) % state.frames.length;
+    const src = state.frames[at];
+    const lines = state.partLines || [];
+    if (whisper) whisper.textContent = state.frames.length > 1 && lines[at] ? lines[at] : "";
+    const motion = at === 0 ? state.spillMotion : "";
     if (motion && spillVid) {
-      if (spillImg) spillImg.hidden = true;
+      if (spillImg.getAttribute("src") !== state.frames[0]) spillImg.src = state.frames[0];
+      spillImg.hidden = true;
       spillVid.hidden = false;
+      if (glass) glass.hidden = false;
       if (spillVid.getAttribute("src") !== motion) {
         spillVid.src = motion;
         spillVid.dataset.primed = "";
       }
       const kick = () => {
+        if (spillVid.hidden) return;
         if (!spillVid.dataset.primed && Number.isFinite(spillVid.duration) && spillVid.duration > 0.4) {
           spillVid.currentTime = Math.random() * spillVid.duration * 0.8;
           spillVid.dataset.primed = "1";
@@ -816,9 +849,41 @@
       spillVid.pause();
       spillVid.hidden = true;
     }
-    if (spillImg) spillImg.hidden = false;
+    spillImg.hidden = false;
+    if (glass) glass.hidden = false;
+    spillImg.onerror = () => {
+      spillImg.hidden = true;
+      if (glass) glass.hidden = true;
+    };
+    if (spillImg.getAttribute("src") !== src) spillImg.src = src;
+  }
+
+  function openSpill(chip) {
+    if (!spill) return;
     state.frames = framesFor(chip);
+    state.frame = 0;
+    state.partLines = partLines(chip);
+    state.spillMotion = window.MEMORY_ART && window.MEMORY_ART.video ? window.MEMORY_ART.video(chip) : "";
+    spill.hidden = false;
+    const liveEl = orbit.querySelector(".chip.is-live");
+    const tube = liveEl && liveEl.style.getPropertyValue("--tint");
+    spill.style.setProperty("--tint", tube || TINT[chip.kind] || TINT.Other);
+    spill.setAttribute("aria-hidden", "false");
+    spill.classList.add("is-open");
+    if (spillImg) spillImg.alt = chip.name;
+    const taleName = document.getElementById("tale-name");
+    const taleStory = document.getElementById("tale-story");
+    if (taleName) taleName.textContent = chip.name;
+    if (taleStory) taleStory.textContent = storyText(chip);
+    clearInterval(state.frameTimer);
     paintFrame();
+    if (state.frames.length > 1 && !reducedMotion()) {
+      state.frameTimer = setInterval(() => {
+        if (!spill || !spill.classList.contains("is-open") || state.openId) return;
+        state.frame += 1;
+        paintFrame();
+      }, 3200);
+    }
   }
 
   function sayBits(id, bits) {

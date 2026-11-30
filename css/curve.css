@@ -583,6 +583,17 @@ body {
   line-height: 1.35;
 }
 
+.whisper {
+  margin: 6px auto 0;
+  max-width: 36em;
+  text-align: center;
+  color: #d5e6ff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-shadow: 0 1px 2px #000, 0 2px 12px #000;
+}
+
 .whisper:empty { display: none; }
 
 body:has(.stage.reading) .spill { opacity: 0; }

@@ -10,11 +10,12 @@
   const BANNED = /\b(sex|sexual|nude|naked|porn|affair)\b/i;
   const MAX_WALL_REELS = 2;
   const TINT = {
-    Rick: "#ff4d93",
-    Morty: "#2fd6ff",
-    Family: "#ff6ec8",
-    Other: "#ff4d62"
+    Rick: "#ff3f52",
+    Morty: "#36b6ff",
+    Family: "#be52ff",
+    Other: "#4be87a"
   };
+  const OTHER_TINTS = ["#36b6ff", "#be52ff", "#ff3f52", "#4be87a", "#ffd84a", "#36b6ff", "#be52ff", "#ff3f52"];
   const rack = {
     rows: 1,
     cols: 1,
@@ -263,11 +264,13 @@
     return hash;
   }
 
-  function tubeTint(index, rows) {
-    const row = index % rows;
-    const col = Math.floor(index / rows);
-    if ((col * 3 + row) % 9 === 0) return "#ff3a58";
-    return (col + row) % 2 ? "#ff4d93" : "#2fd6ff";
+  function tubeTint(chip) {
+    if (!chip) return TINT.Other;
+    const mix = mixOf(chip.id);
+    if (chip.kind === "Rick") return TINT.Rick;
+    if (chip.kind === "Family") return TINT.Family;
+    if (chip.kind === "Morty") return mix % 7 === 0 ? "#ffd84a" : TINT.Morty;
+    return OTHER_TINTS[mix % OTHER_TINTS.length];
   }
 
   function handTurn(pixels) {
@@ -339,8 +342,8 @@
     const list = visible();
     empty.hidden = list.length > 0;
     const metrics = rackSize(list.length);
-    const chips = list.map((chip, index) => {
-      const tint = tubeTint(index, metrics.rows);
+    const chips = list.map((chip) => {
+      const tint = tubeTint(chip);
       const label = chip.short || chip.name;
       const frames = window.MEMORY_ART && window.MEMORY_ART.frames ? window.MEMORY_ART.frames(chip) : [];
       const shot = frames[0] || (window.MEMORY_ART ? window.MEMORY_ART.src(chip, 0) : "");
@@ -348,8 +351,9 @@
       const mix = mixOf(chip.id);
       const lag = ((mix % 46) / 100).toFixed(2);
       const drift = (3.2 + (mix % 30) / 10).toFixed(2);
+      const labelTilt = ((((mix % 7) - 3) * 0.65)).toFixed(2);
       const focus = ["center 28%", "42% 36%", "58% 40%", "center 48%", "34% 52%"][mix % 5];
-      return `<button type="button" class="chip" data-id="${esc(chip.id)}" style="--tint:${tint};--lag:${lag}s;--drift:${drift}s" aria-label="${esc(chip.name)}" title="${esc(chip.name)}">
+      return `<button type="button" class="chip" data-id="${esc(chip.id)}" style="--tint:${tint};--lag:${lag}s;--drift:${drift}s;--label-tilt:${labelTilt}deg" aria-label="${esc(chip.name)}" title="${esc(chip.name)}">
         <span class="plate"></span>
         <span class="ledge"></span>
         <span class="vial">
@@ -359,8 +363,9 @@
             ${motion ? `<video class="reel" muted playsinline loop preload="none" data-src="${esc(motion)}"></video>` : ""}
             <span class="arc" aria-hidden="true"></span>
             <span class="arc b" aria-hidden="true"></span>
-            <strong style="${stampStyle(label, Math.round(metrics.vialW * 0.8))}">${esc(label)}</strong>
+            <strong style="${stampStyle(label, Math.round(metrics.vialW * 0.78))}">${esc(label)}</strong>
           </span>
+          <span class="base-cap"></span>
         </span>
       </button>`;
     }).join("");
@@ -655,7 +660,7 @@
       .filter(Boolean);
     const mine = state.yours.some((item) => item.id === chip.id);
     read.hidden = false;
-    read.style.setProperty("--tint", TINT[chip.kind] || TINT.Other);
+    read.style.setProperty("--tint", tubeTint(chip));
     stage.classList.add("reading");
     const src = frameSrc(chip, stops, beat);
     const motion = beat === 0 && window.MEMORY_ART && window.MEMORY_ART.video ? window.MEMORY_ART.video(chip) : "";
@@ -680,6 +685,7 @@
         <span class="crown-vial">
           <span class="cap"></span>
           <span class="liquid"></span>
+          <span class="base-cap"></span>
         </span>
       </div>
       <div class="memory">
@@ -1057,7 +1063,11 @@
     const taleName = document.getElementById("tale-name");
     const taleStory = document.getElementById("tale-story");
     if (taleName) taleName.textContent = chip.name;
-    if (taleStory) taleStory.textContent = storyText(chip);
+    if (taleStory) {
+      taleStory.textContent = state.frames.length > 1 && chip.line && !BANNED.test(chip.line)
+        ? chip.line
+        : storyText(chip);
+    }
     clearInterval(state.frameTimer);
     paintFrame();
     if (state.frames.length > 1 && !reducedMotion()) {

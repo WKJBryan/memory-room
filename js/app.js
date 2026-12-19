@@ -214,46 +214,45 @@
     const height = Math.max(280, stage.clientHeight || 640);
     const phone = width < 820;
     const n = Math.max(1, count || 1);
-    const reserve = Math.round(Math.min(height * 0.24, phone ? 132 : 176));
+    const reserve = Math.round(Math.min(height * 0.34, phone ? 136 : 182));
+    const topPad = phone ? 88 : 16;
+    const safeH = Math.max(160, height - reserve - topPad);
     if (n === 1) {
-      const vialH = Math.round(Math.min(height * 0.42, phone ? 148 : 220));
+      const vialH = Math.round(Math.min(safeH * 0.78, phone ? 156 : 230));
       const vialW = Math.round(vialH / 2.2);
       return {
         rows: 1, cols: 1, step: 0, flat: true, packed: false, origin: 0,
         vialW, vialH, rowPitch: vialH, radius: 0, persp: 1400, k: 0.5,
-        slot: vialW, tilt: 0, phone, reserve
+        slot: vialW, tilt: 0, phone, reserve, topPad
       };
     }
     let rows;
     if (n <= 4) rows = 1;
-    else if (n <= 10) rows = 2;
-    else if (n <= 24) rows = 3;
-    else if (n <= 70) rows = 4;
-    else rows = Math.min(phone ? 7 : 6, Math.max(phone ? 5 : 4, Math.round(height / (phone ? 118 : 148))));
+    else if (n <= 12) rows = 2;
+    else if (n <= 24 || !phone || safeH < 440) rows = 3;
+    else rows = 4;
     rows = Math.max(1, Math.min(rows, n));
     const cols = Math.ceil(n / rows);
     const packed = cols >= 10;
     const step = packed ? 360 / cols : Math.min(16, 70 / Math.max(1, cols - 1));
     const origin = packed ? 0 : (cols - 1) / 2;
     const half = Math.min(step * 0.47, 4.9);
-    const projWant = Math.max(26, Math.min(phone ? 44 : 72, width / (phone ? 8.6 : 18)));
+    const projWant = Math.max(28, Math.min(phone ? 46 : 74, width / (phone ? 8.2 : 16)));
     const cam = solveCamera(width, projWant, half);
     const e = cam.edge * Math.PI / 180;
     const persp = (width / 2) * (1 + cam.k * Math.cos(e)) / (cam.k * Math.sin(e));
     const radius = cam.k * persp;
     const slot = 2 * radius * Math.sin((step * Math.PI / 180) / 2);
     const vialW = Math.max(26, Math.round(2 * radius * Math.sin(half * Math.PI / 180)));
-    let vialH = Math.round(vialW * 2.2);
-    let rowPitch = Math.round(vialH * 1.08);
     const scale = 1 / (1 + cam.k);
-    if (rows * rowPitch * scale < height * 1.04) {
-      rowPitch = Math.round((height * 1.12) / rows / scale);
-      vialH = Math.round(Math.min(vialW * 2.45, rowPitch * 0.92));
-    }
+    const maxRowPitch = Math.floor((safeH * 0.94) / rows / scale);
+    let vialH = Math.min(Math.round(vialW * 2.25), Math.round(maxRowPitch * 0.84));
+    vialH = Math.max(54, vialH);
+    const rowPitch = Math.min(Math.round(vialH * 1.24), maxRowPitch);
     return {
       rows, cols, step, flat: false, packed, origin,
       vialW, vialH, rowPitch, radius, persp, k: cam.k,
-      slot, tilt: phone ? 5 : 7, phone, reserve
+      slot, tilt: phone ? 4 : 6, phone, reserve, topPad
     };
   }
 
@@ -393,8 +392,16 @@
     root.style.setProperty("--vh", `${rack.vialH}px`);
     root.style.setProperty("--slot", `${Math.max(1, Math.round(rack.slot))}px`);
     root.style.setProperty("--span", `${Math.max(1, Math.round(rack.rowPitch))}px`);
+    const height = Math.max(280, stage.clientHeight || 640);
+    const topPad = rack.topPad || 28;
+    const safeH = Math.max(160, height - rack.reserve - topPad);
+    const orbitY = Math.round(topPad + safeH / 2);
     root.style.setProperty("--reserve", `${rack.reserve}px`);
-    if (scene) scene.style.perspective = `${Math.round(rack.persp)}px`;
+    root.style.setProperty("--orbit-y", `${orbitY}px`);
+    if (scene) {
+      scene.style.perspective = `${Math.round(rack.persp)}px`;
+      scene.style.perspectiveOrigin = `50% ${orbitY}px`;
+    }
     if (shelves) shelves.innerHTML = "";
 
     chipNodes.forEach((node, index) => {
@@ -444,6 +451,10 @@
       const hidden = !rack.flat && Math.abs(logical) > 104;
       el.style.visibility = hidden ? "hidden" : "visible";
       el.style.pointerEvents = hidden ? "none" : "auto";
+      if (!hidden) {
+        const spec = Math.max(-1, Math.min(1, logical / 60));
+        el.style.setProperty("--spec", spec.toFixed(2));
+      }
       const onFront = col === frontCol && !hidden;
       const near = !hidden && (rack.flat || Math.abs(logical) < 42);
       const wasNear = el.classList.contains("is-near");

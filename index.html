@@ -22,6 +22,7 @@
       <input id="q" placeholder="Prime, Beth, bird, wafer" autocomplete="off">
     </label>
     <button type="button" class="glass-btn" id="voices" aria-pressed="true">Voices on</button>
+    <button type="button" class="glass-btn" id="shuffle">Shuffle</button>
     <button type="button" class="glass-btn" id="put">File a tube</button>
   </header>
   <div class="filters" id="filters" role="tablist" aria-label="Kinds of tube"></div>
@@ -58,7 +59,8 @@
   <p class="hint">Drag the wall. Each tube lights its own memory as it comes around. The one in front tells the story. Click a tube to wear it.</p>
   <dialog class="sheet" id="sheet">
     <form id="adder" method="dialog">
-      <h2>File a tube</h2>
+      <h2 id="sheet-title">File a tube</h2>
+      <input type="hidden" name="id">
       <label>Name<input name="name" maxlength="48" required></label>
       <label>Kind
         <select name="kind">
@@ -71,8 +73,13 @@
       <label>The memory<textarea name="story" required placeholder="Who they are, and what this tube should keep."></textarea></label>
       <p class="form-error" id="form-error" role="alert"></p>
       <div class="sheet-actions">
-        <button type="submit" class="glass-btn solid">File it</button>
+        <button type="submit" class="glass-btn solid" id="sheet-submit">File it</button>
         <button type="button" class="glass-btn" id="cancel">Close</button>
+      </div>
+      <div class="sheet-io">
+        <button type="button" class="glass-btn" id="export-tubes">Export</button>
+        <button type="button" class="glass-btn" id="import-tubes">Import</button>
+        <input type="file" id="import-file" accept="application/json" hidden>
       </div>
     </form>
   </dialog>

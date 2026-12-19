@@ -37,7 +37,7 @@
     "bruce": 4,
     "butter": 5,
     "buzz": 4,
-    "c137": 2,
+    "c137": 3,
     "campaign": 3,
     "chans": 4,
     "churry": 4,
@@ -132,6 +132,7 @@
     "lunas": 4,
     "makeys": 4,
     "marsha": 4,
+    "marta": 4,
     "matrixyears": 4,
     "maximums": 3,
     "meeseeks": 3,
@@ -163,9 +164,9 @@
     "pencilvester": 4,
     "phoenix": 4,
     "pickle": 3,
-    "pissmaster": 2,
+    "pissmaster": 4,
     "planet-squanch": 4,
-    "planetina": 2,
+    "planetina": 5,
     "pluto": 4,
     "poncho": 4,
     "poopy": 4,
@@ -245,12 +246,19 @@
     "zigerions": 4
   };
 
+  // Optional explicit frame lists for tubes with non-contiguous numbering or missing artwork.
+  const explicitFrames = {};
+
   function own(chip) {
     if (!chip || !chip.id || String(chip.id).indexOf("y-") === 0) return "";
     return root + chip.id + ".jpg";
   }
 
   function frames(chip) {
+    if (!chip || !chip.id || String(chip.id).indexOf("y-") === 0) return [];
+    if (Object.prototype.hasOwnProperty.call(explicitFrames, chip.id)) {
+      return explicitFrames[chip.id].slice();
+    }
     const first = own(chip);
     if (!first) return [];
     const count = Math.max(1, (parts[chip.id] | 0) || 1);

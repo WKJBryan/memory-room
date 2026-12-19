@@ -7,6 +7,8 @@
     ["Family", "Family"],
     ["Other", "Others"]
   ];
+  const BANNED = /\b(sex|sexual|nude|naked|porn|affair)\b/i;
+  const MAX_WALL_REELS = 2;
   const TINT = {
     Rick: "#ff4d93",
     Morty: "#2fd6ff",
@@ -27,6 +29,11 @@
     phone: false
   };
 
+  let catalogCache = null;
+  let idMapCache = null;
+  const beatsCache = new Map();
+  let chipNodes = [];
+
   const stage = document.getElementById("stage");
   const scene = document.getElementById("scene");
   const orbit = document.getElementById("orbit");
@@ -45,6 +52,7 @@
     kind: "all",
     query: "",
     openId: null,
+    openerId: null,
     beat: 0,
     frontId: null,
     yours: loadYours(),
@@ -57,6 +65,9 @@
     lastT: 0,
     vel: 0,
     snapTimer: 0,
+    searchTimer: 0,
+    unveilTimer: 0,
+    wallTimer: 0,
     anim: 0,
     suppressClick: false,
     wheelLock: 0,
@@ -77,6 +88,12 @@
   const spillVid = document.getElementById("spill-vid");
   const whisper = document.getElementById("whisper");
   const voicesBtn = document.getElementById("voices");
+  const shuffleBtn = document.getElementById("shuffle");
+  const sheetTitle = document.getElementById("sheet-title") || (adder && adder.querySelector("h2"));
+  const sheetSubmit = document.getElementById("sheet-submit") || (adder && adder.querySelector('button[type="submit"]'));
+  const exportBtn = document.getElementById("export-tubes");
+  const importBtn = document.getElementById("import-tubes");
+  const importFile = document.getElementById("import-file");
 
   function esc(value) {
     return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -107,7 +124,12 @@
       && ["Rick", "Morty", "Family", "Other"].includes(chip.kind);
   }
 
-  function allChips() {
+  function invalidateCatalog() {
+    catalogCache = null;
+    idMapCache = null;
+  }
+
+  function buildCatalog() {
     const packs = [
       window.ARCHIVE,
       window.RESEARCH_EARLY,
@@ -115,21 +137,34 @@
       window.RESEARCH_LATE,
       window.RESEARCH_RECENT
     ];
-    const seen = new Set();
+    const seen = new Map();
     const catalog = [];
     packs.forEach((pack) => {
       if (!Array.isArray(pack)) return;
       pack.forEach((chip) => {
         if (!validChip(chip) || seen.has(chip.id)) return;
-        seen.add(chip.id);
+        seen.set(chip.id, chip);
         catalog.push(chip);
       });
     });
-    return catalog.concat(state.yours.filter((chip) => !seen.has(chip.id)));
+    state.yours.forEach((chip) => {
+      if (!validChip(chip) || seen.has(chip.id)) return;
+      seen.set(chip.id, chip);
+      catalog.push(chip);
+    });
+    catalogCache = catalog;
+    idMapCache = seen;
+  }
+
+  function allChips() {
+    if (!catalogCache) buildCatalog();
+    return catalogCache;
   }
 
   function byId(id) {
-    return allChips().find((chip) => chip.id === id) || null;
+    if (!id) return null;
+    if (!idMapCache) buildCatalog();
+    return idMapCache.get(id) || null;
   }
 
   function visible() {
@@ -279,7 +314,28 @@
     return `font-size:${size}px;letter-spacing:0;white-space:${wrap}`;
   }
 
+  function cleanupOrbit() {
+    clearInterval(state.wallTimer);
+    state.wallTimer = 0;
+    chipNodes.forEach(({ el }) => {
+      if (el._frameTimer) {
+        clearInterval(el._frameTimer);
+        el._frameTimer = 0;
+      }
+      const reel = el.querySelector(".reel");
+      if (reel) {
+        reel.pause();
+        if (reel.getAttribute("src")) {
+          reel.removeAttribute("src");
+          reel.load();
+        }
+      }
+    });
+    chipNodes = [];
+  }
+
   function renderOrbit() {
+    cleanupOrbit();
     const list = visible();
     empty.hidden = list.length > 0;
     const metrics = rackSize(list.length);
@@ -309,14 +365,23 @@
       </button>`;
     }).join("");
     orbit.innerHTML = chips;
+    chipNodes = [...orbit.querySelectorAll(".chip")].map((el) => ({
+      el,
+      col: 0,
+      row: 0,
+      yaw: 0,
+      y: 0,
+      logical: 0,
+      id: el.dataset.id
+    }));
     layout();
+    ensureWallTimer();
     if (state.openId && !list.some((chip) => chip.id === state.openId)) closeRead();
     else if (state.openId) paintRead();
   }
 
-  function layout() {
-    const chips = [...orbit.querySelectorAll(".chip")];
-    const count = chips.length;
+  function measureRack() {
+    const count = chipNodes.length;
     Object.assign(rack, rackSize(count));
     const root = document.documentElement;
     root.style.setProperty("--vw", `${rack.vialW}px`);
@@ -325,58 +390,80 @@
     root.style.setProperty("--span", `${Math.max(1, Math.round(rack.rowPitch))}px`);
     root.style.setProperty("--reserve", `${rack.reserve}px`);
     if (scene) scene.style.perspective = `${Math.round(rack.persp)}px`;
-    orbit.style.transform = `rotateX(${rack.tilt || 0}deg) rotateY(${(-state.spin).toFixed(3)}deg)`;
     if (shelves) shelves.innerHTML = "";
+
+    chipNodes.forEach((node, index) => {
+      const col = Math.floor(index / rack.rows);
+      const row = index % rack.rows;
+      const y = (row - (rack.rows - 1) / 2) * rack.rowPitch;
+      node.col = col;
+      node.row = row;
+      node.y = y;
+      if (rack.flat || !rack.radius) {
+        const x = (col - (rack.cols - 1) / 2) * (rack.vialW + 18);
+        node.yaw = 0;
+        node.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0px)`;
+      } else {
+        const yaw = -(columnSlot(col) * rack.step);
+        node.yaw = yaw;
+        node.el.style.transform = `rotateY(${yaw.toFixed(3)}deg) translateY(${y.toFixed(1)}px) translateZ(${(-rack.radius).toFixed(1)}px)`;
+      }
+      node.el.style.opacity = "";
+      node.el.style.zIndex = "";
+    });
+  }
+
+  function updateSpin() {
+    const count = chipNodes.length;
+    orbit.style.transform = `rotateX(${rack.tilt || 0}deg) rotateY(${(-state.spin).toFixed(3)}deg)`;
 
     let frontCol = 0;
     let frontAbs = Infinity;
-    const angles = chips.map((_, index) => {
-      const col = Math.floor(index / rack.rows);
+    chipNodes.forEach((node) => {
       const logical = rack.flat || !rack.step
         ? 0
-        : wrap(columnSlot(col) * rack.step + state.spin);
+        : wrap(columnSlot(node.col) * rack.step + state.spin);
+      node.logical = logical;
       if (!rack.flat && Math.abs(logical) < frontAbs) {
         frontAbs = Math.abs(logical);
-        frontCol = col;
+        frontCol = node.col;
       }
-      return logical;
     });
 
     const mid = Math.floor((rack.rows - 1) / 2);
     let frontEl = null;
-    chips.forEach((el, index) => {
-      const col = Math.floor(index / rack.rows);
-      const row = index % rack.rows;
-      const logical = angles[index];
+    let mediaDirty = false;
+    const prevFrontId = state.frontId;
+    chipNodes.forEach((node) => {
+      const { el, col, row, logical, id } = node;
       const hidden = !rack.flat && Math.abs(logical) > 104;
-      const y = (row - (rack.rows - 1) / 2) * rack.rowPitch;
-      if (rack.flat || !rack.radius) {
-        const x = (col - (rack.cols - 1) / 2) * (rack.vialW + 18);
-        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0px)`;
-      } else {
-        const yaw = -(columnSlot(col) * rack.step);
-        el.style.transform = `rotateY(${yaw.toFixed(3)}deg) translateY(${y.toFixed(1)}px) translateZ(${(-rack.radius).toFixed(1)}px)`;
-      }
-      el.style.opacity = "";
-      el.style.zIndex = "";
       el.style.visibility = hidden ? "hidden" : "visible";
       el.style.pointerEvents = hidden ? "none" : "auto";
       const onFront = col === frontCol && !hidden;
       const near = !hidden && (rack.flat || Math.abs(logical) < 42);
       const wasNear = el.classList.contains("is-near");
       el.classList.toggle("is-near", near);
-      if (near !== wasNear) armMedia(el, near);
+      if (near !== wasNear) {
+        armMedia(el, near);
+        mediaDirty = true;
+      }
       el.classList.toggle("is-front", onFront);
-      el.classList.toggle("is-open", state.openId === el.dataset.id);
-      el.setAttribute("aria-expanded", state.openId === el.dataset.id ? "true" : "false");
+      el.classList.toggle("is-open", state.openId === id);
+      el.setAttribute("aria-expanded", state.openId === id ? "true" : "false");
       const focused = onFront && row === mid;
       el.classList.toggle("is-live", focused);
       el.setAttribute("aria-current", focused ? "true" : "false");
       if (focused) frontEl = el;
     });
     state.frontId = frontEl ? frontEl.dataset.id : null;
+    if (mediaDirty || state.frontId !== prevFrontId) syncWallReels();
     paintCount(count);
     stage.dataset.front = state.frontId || "";
+  }
+
+  function layout() {
+    measureRack();
+    updateSpin();
   }
 
   function animateSpin(target, done) {
@@ -390,7 +477,7 @@
     };
     if (reducedMotion() || Math.abs(change) < 0.4) {
       state.spin = target;
-      layout();
+      updateSpin();
       finish();
       return;
     }
@@ -400,7 +487,7 @@
       const t = Math.min(1, (now - started) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
       state.spin = from + change * eased;
-      layout();
+      updateSpin();
       if (t < 1) state.anim = requestAnimationFrame(frame);
       else finish();
     }
@@ -410,7 +497,7 @@
   function snapToNearest() {
     if (!rack.step) {
       state.spin = 0;
-      layout();
+      updateSpin();
       unveilFront(true);
       return;
     }
@@ -434,7 +521,7 @@
       last = now;
       velocity *= Math.pow(0.9, dt / 16);
       state.spin += velocity * dt;
-      layout();
+      updateSpin();
       if (Math.abs(velocity) > 0.015) state.anim = requestAnimationFrame(frame);
       else snapToNearest();
     }
@@ -445,29 +532,30 @@
     parkSpill();
     stopMotion();
     state.spin += delta;
-    layout();
+    updateSpin();
     scheduleSnap();
   }
 
   function spinTo(id, open) {
     if (!byId(id)) return;
-    const present = [...orbit.querySelectorAll(".chip")].some((el) => el.dataset.id === id);
+    const present = chipNodes.some((node) => node.id === id);
     if (!present) {
+      clearTimeout(state.searchTimer);
+      state.searchTimer = 0;
       state.kind = "all";
       state.query = "";
       queryInput.value = "";
       renderFilters();
       renderOrbit();
     }
-    const chips = [...orbit.querySelectorAll(".chip")];
-    const index = chips.findIndex((el) => el.dataset.id === id);
+    const index = chipNodes.findIndex((node) => node.id === id);
     if (index < 0) return;
     if (open && state.openId !== id) state.beat = 0;
     if (open) state.openId = id;
     if (!rack.step) {
       if (open) {
         paintRead();
-        layout();
+        updateSpin();
         remember(id);
       }
       return;
@@ -479,7 +567,7 @@
       if (open) {
         state.openId = id;
         paintRead();
-        layout();
+        updateSpin();
         remember(id);
       }
     });
@@ -504,12 +592,16 @@
   }
 
   function memoryBeats(text) {
-    const parts = String(text || "")
+    const key = String(text || "");
+    if (beatsCache.has(key)) return beatsCache.get(key);
+    const parts = key
       .replace(/\b(Dr|Mr|Mrs|Ms|Jr|Sr|St|M)\./g, "$1\u0000")
       .split(/(?<=[.!?])\s+/)
       .map((part) => part.replace(/\u0000/g, ".").trim())
-      .filter((part) => part.length > 1);
-    return parts.slice(0, 6);
+      .filter((part) => part.length > 1)
+      .slice(0, 6);
+    beatsCache.set(key, parts);
+    return parts;
   }
 
   function lifeStops(chip) {
@@ -548,6 +640,12 @@
       closeRead();
       return;
     }
+    const wasClosed = read.hidden;
+    if (wasClosed) {
+      state.openerId = state.openId;
+      clearInterval(state.wallTimer);
+      state.wallTimer = 0;
+    }
     const stops = lifeStops(chip);
     const beat = Math.max(0, Math.min(state.beat, stops.length - 1));
     state.beat = beat;
@@ -564,6 +662,9 @@
     speakVisor(stop.text, stop.withName || chip.short || chip.name, chip.id + ":" + beat);
     const focus = ["50% 46%", "50% 28%", "42% 50%", "62% 40%", "50% 62%"][beat % 5];
     const caption = stop.withName || chip.name;
+    const dots = stops.map((_, i) => (
+      `<button type="button" class="beat-dot" data-beat="${i}" role="tab" aria-selected="${i === beat ? "true" : "false"}" aria-label="Stop ${i + 1}"></button>`
+    )).join("");
     const faces = links.map((link) => {
       const face = window.MEMORY_ART ? window.MEMORY_ART.src(link, 0) : "";
       return `<button type="button" class="face" data-jump="${esc(link.id)}" aria-label="${esc(link.name)}"><img src="${esc(face)}" alt=""><span>${esc(link.short || link.name)}</span></button>`;
@@ -584,15 +685,21 @@
       <div class="memory">
         <p class="step">${beat + 1} / ${stops.length}</p>
         <h2>${esc(caption)}</h2>
+        <p class="story">${esc(stop.text)}</p>
+        ${stops.length > 1 ? `<div class="beat-dots" role="tablist" aria-label="Story stops">${dots}</div>` : ""}
         <div class="mem-nav">
           <button type="button" class="glass-btn" id="mem-prev">Back</button>
           <button type="button" class="glass-btn solid" id="mem-next">Next</button>
         </div>
         ${faces ? `<div class="links">${faces}</div>` : ""}
-        ${mine ? `<div class="sheet-actions jump-row"><button type="button" class="glass-btn" id="take-out">Wipe this tube</button></div>` : ""}
+        ${mine ? `<div class="sheet-actions jump-row"><button type="button" class="glass-btn" id="edit-tube">Edit this tube</button><button type="button" class="glass-btn" id="take-out">Wipe this tube</button></div>` : ""}
       </div>
       <button type="button" class="glass-btn take-off" id="read-close">Take the helmet off</button>
     `;
+    if (wasClosed) {
+      const closeBtn = document.getElementById("read-close");
+      if (closeBtn) closeBtn.focus();
+    }
   }
 
   function stepLife(dir) {
@@ -604,7 +711,9 @@
   }
 
   function closeRead() {
+    const openerId = state.openerId;
     state.openId = null;
+    state.openerId = null;
     state.beat = 0;
     state.visorSaid = "";
     state.liveId = null;
@@ -617,14 +726,19 @@
     } catch (err) {
       /* ignore */
     }
-    layout();
+    updateSpin();
+    ensureWallTimer();
+    if (openerId) {
+      const opener = chipNodes.find((node) => node.id === openerId);
+      if (opener && opener.el.style.visibility !== "hidden") opener.el.focus();
+    }
     unveilFront(true);
   }
 
   function clipSay(text) {
     const clean = String(text || "").replace(/\s+/g, " ").trim();
     if (!clean) return "";
-    if (/\b(sex|sexual|nude|naked|porn|affair)\b/i.test(clean)) return "";
+    if (BANNED.test(clean)) return "";
     if (clean.length <= 170) return clean;
     const cut = clean.slice(0, 167);
     const space = cut.lastIndexOf(" ");
@@ -632,16 +746,14 @@
   }
 
   function partLines(chip) {
-    const banned = /\b(sex|sexual|nude|naked|porn|affair)\b/i;
-    return memoryBeats(chip.story).filter((part) => !banned.test(part));
+    return memoryBeats(chip.story).filter((part) => !BANNED.test(part));
   }
 
   function storyText(chip) {
-    const banned = /\b(sex|sexual|nude|naked|porn|affair)\b/i;
     const beats = partLines(chip);
     if (beats.length) return beats.join(" ");
     const line = String(chip.line || "").replace(/\s+/g, " ").trim();
-    if (line && !banned.test(line)) return line;
+    if (line && !BANNED.test(line)) return line;
     return "";
   }
 
@@ -728,6 +840,8 @@
 
   function parkSpill() {
     hush();
+    clearTimeout(state.unveilTimer);
+    state.unveilTimer = 0;
     clearInterval(state.frameTimer);
     if (spillVid) spillVid.pause();
     if (!spill) return;
@@ -749,7 +863,7 @@
       reel.src = reel.dataset.src;
     }
     const kick = () => {
-      if (reel.hidden) return;
+      if (reel.hidden || reel.dataset.wantPlay !== "1") return;
       if (!reel.dataset.primed && Number.isFinite(reel.duration) && reel.duration > 0.4) {
         reel.currentTime = Math.random() * reel.duration * 0.85;
         reel.dataset.primed = "1";
@@ -758,6 +872,39 @@
     };
     if (reel.readyState >= 1) kick();
     else reel.addEventListener("loadedmetadata", kick, { once: true });
+  }
+
+  function syncWallReels() {
+    const candidates = [];
+    const allowPlay = !state.openId && !reducedMotion();
+    chipNodes.forEach((node) => {
+      const reel = node.el.querySelector(".reel");
+      if (!reel) return;
+      const near = node.el.classList.contains("is-near");
+      if (allowPlay && near && reel.dataset.src && reel.dataset.wantPlay === "1") {
+        candidates.push({ node, reel });
+      } else {
+        if (!reel.paused) reel.pause();
+        if (!near || reel.dataset.wantPlay !== "1") reel.hidden = true;
+      }
+    });
+    if (!allowPlay || !candidates.length) return;
+    candidates.sort((a, b) => {
+      const aLive = a.node.el.classList.contains("is-live") ? 0 : 1;
+      const bLive = b.node.el.classList.contains("is-live") ? 0 : 1;
+      if (aLive !== bLive) return aLive - bLive;
+      const aFront = a.node.el.classList.contains("is-front") ? 0 : 1;
+      const bFront = b.node.el.classList.contains("is-front") ? 0 : 1;
+      if (aFront !== bFront) return aFront - bFront;
+      return Math.abs(a.node.logical) - Math.abs(b.node.logical);
+    });
+    candidates.forEach(({ reel }, i) => {
+      if (i < MAX_WALL_REELS) {
+        playReel(reel);
+      } else {
+        if (!reel.paused) reel.pause();
+      }
+    });
   }
 
   function showTubeFrame(el, index) {
@@ -772,22 +919,60 @@
       shot.src = src;
     }
     if (!reel) return;
-    if (at === 0 && reel.dataset.src) playReel(reel);
-    else {
+    if (at === 0 && reel.dataset.src) {
+      reel.dataset.wantPlay = "1";
+    } else {
+      reel.dataset.wantPlay = "";
       if (!reel.paused) reel.pause();
       reel.hidden = true;
     }
+  }
+
+  function ensureWallTimer() {
+    clearInterval(state.wallTimer);
+    state.wallTimer = 0;
+    if (reducedMotion() || state.openId) return;
+    state.wallTimer = setInterval(() => {
+      if (state.openId || reducedMotion()) {
+        clearInterval(state.wallTimer);
+        state.wallTimer = 0;
+        return;
+      }
+      const now = performance.now();
+      let dirty = false;
+      for (let i = 0; i < chipNodes.length; i += 1) {
+        const node = chipNodes[i];
+        const el = node.el;
+        if (!el.classList.contains("is-near")) continue;
+        const frames = frameList(el.querySelector(".shot"));
+        if (frames.length <= 1) continue;
+        const stepMs = 2600 + (mixOf(node.id) % 16) * 110;
+        if (!el._nextFrameAt) {
+          el._nextFrameAt = now + stepMs;
+          continue;
+        }
+        if (now >= el._nextFrameAt) {
+          el._nextFrameAt = now + stepMs;
+          const next = (Number(el.dataset.frame) || 0) + 1;
+          el.dataset.frame = String(next);
+          showTubeFrame(el, next);
+          dirty = true;
+        }
+      }
+      if (dirty) syncWallReels();
+    }, 500);
   }
 
   function armMedia(el, near) {
     const shot = el.querySelector(".shot");
     const reel = el.querySelector(".reel");
     if (!near) {
-      if (el._frameTimer) {
-        clearInterval(el._frameTimer);
-        el._frameTimer = 0;
+      el._nextFrameAt = 0;
+      if (reel) {
+        reel.dataset.wantPlay = "";
+        if (!reel.paused) reel.pause();
+        reel.hidden = true;
       }
-      if (reel && !reel.paused) reel.pause();
       return;
     }
     const frames = frameList(shot);
@@ -795,15 +980,13 @@
       const start = frames.length > 1 && !reducedMotion() ? Math.floor(Math.random() * frames.length) : 0;
       el.dataset.frame = String(start);
     }
-    if (frames.length) showTubeFrame(el, Number(el.dataset.frame) || 0);
-    else if (reel) playReel(reel);
-    if (frames.length > 1 && !el._frameTimer && !reducedMotion()) {
-      const stepMs = 2600 + (mixOf(el.dataset.id) % 16) * 110;
-      el._frameTimer = setInterval(() => {
-        const next = (Number(el.dataset.frame) || 0) + 1;
-        el.dataset.frame = String(next);
-        showTubeFrame(el, next);
-      }, stepMs);
+    if (frames.length) {
+      showTubeFrame(el, Number(el.dataset.frame) || 0);
+    } else if (reel && reel.dataset.src) {
+      reel.dataset.wantPlay = "1";
+    }
+    if (frames.length > 1 && !reducedMotion()) {
+      el._nextFrameAt = performance.now() + 2600 + (mixOf(el.dataset.id) % 16) * 110;
     }
   }
 
@@ -974,6 +1157,8 @@
   filtersEl.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-kind]");
     if (!button || button.dataset.kind === state.kind) return;
+    clearTimeout(state.searchTimer);
+    state.searchTimer = 0;
     state.kind = button.dataset.kind;
     state.spin = 0;
     state.liveId = null;
@@ -985,13 +1170,17 @@
   });
 
   queryInput.addEventListener("input", () => {
-    state.query = queryInput.value;
-    state.spin = 0;
-    state.liveId = null;
-    stopMotion();
-    parkSpill();
-    renderOrbit();
-    queueUnveil();
+    clearTimeout(state.searchTimer);
+    state.searchTimer = setTimeout(() => {
+      state.searchTimer = 0;
+      state.query = queryInput.value;
+      state.spin = 0;
+      state.liveId = null;
+      stopMotion();
+      parkSpill();
+      renderOrbit();
+      queueUnveil();
+    }, 120);
   });
 
   orbit.addEventListener("click", (event) => {
@@ -1003,6 +1192,42 @@
     if (!chip) return;
     activate(chip.dataset.id);
   });
+
+  function ensureIdField() {
+    if (!adder) return null;
+    let field = adder.elements.id;
+    if (!field) {
+      field = document.createElement("input");
+      field.type = "hidden";
+      field.name = "id";
+      adder.appendChild(field);
+    }
+    return field;
+  }
+
+  function resetAdderForm() {
+    if (!adder) return;
+    adder.reset();
+    const idField = ensureIdField();
+    if (idField) idField.value = "";
+    if (sheetTitle) sheetTitle.textContent = "File a tube";
+    if (sheetSubmit) sheetSubmit.textContent = "File it";
+    formError.textContent = "";
+  }
+
+  function openEditSheet(chip) {
+    if (!chip || !adder || !sheet) return;
+    const idField = ensureIdField();
+    if (idField) idField.value = chip.id;
+    adder.elements.name.value = chip.name;
+    adder.elements.kind.value = chip.kind;
+    adder.elements.story.value = chip.story;
+    if (sheetTitle) sheetTitle.textContent = "Edit tube";
+    if (sheetSubmit) sheetSubmit.textContent = "Save changes";
+    formError.textContent = "";
+    sheet.showModal();
+    adder.elements.name.focus();
+  }
 
   read.addEventListener("click", (event) => {
     if (event.target.closest("#read-close")) {
@@ -1017,10 +1242,26 @@
       stepLife(-1);
       return;
     }
+    const dot = event.target.closest("[data-beat]");
+    if (dot) {
+      state.beat = Number(dot.dataset.beat) || 0;
+      paintRead();
+      return;
+    }
+    if (event.target.closest("#edit-tube")) {
+      const chip = state.yours.find((item) => item.id === state.openId);
+      if (chip) openEditSheet(chip);
+      return;
+    }
     if (event.target.closest("#take-out")) {
       const id = state.openId;
+      const prev = state.yours;
       state.yours = state.yours.filter((chip) => chip.id !== id);
-      if (!saveYours()) return;
+      if (!saveYours()) {
+        state.yours = prev;
+        return;
+      }
+      invalidateCatalog();
       closeRead();
       renderOrbit();
       return;
@@ -1066,7 +1307,7 @@
     state.lastX = event.clientX;
     state.lastY = event.clientY;
     state.lastT = now;
-    layout();
+    updateSpin();
   });
 
   function endDrag(event) {
@@ -1115,20 +1356,103 @@
     stepLife(raw > 0 ? 1 : -1);
   }, { passive: false });
 
+  if (shuffleBtn) {
+    shuffleBtn.addEventListener("click", () => {
+      const list = visible();
+      if (!list.length) return;
+      const pool = list.length > 1
+        ? list.filter((chip) => chip.id !== state.frontId)
+        : list;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      if (pick) spinTo(pick.id, false);
+    });
+  }
+
+  if (exportBtn) {
+    exportBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state.yours, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "memory-room-tubes.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  if (importBtn && importFile) {
+    importBtn.addEventListener("click", () => {
+      formError.textContent = "";
+      importFile.value = "";
+      importFile.click();
+    });
+    importFile.addEventListener("change", () => {
+      const file = importFile.files && importFile.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ""));
+          if (!Array.isArray(parsed)) {
+            formError.textContent = "Import file must contain a JSON array of tubes.";
+            return;
+          }
+          const valid = parsed.filter(validChip);
+          if (!valid.length) {
+            formError.textContent = "No valid tubes found in that file.";
+            return;
+          }
+          const next = state.yours.slice();
+          let added = 0;
+          let updated = 0;
+          valid.forEach((chip) => {
+            const existing = next.findIndex((item) => item.id === chip.id);
+            if (existing >= 0) {
+              next[existing] = chip;
+              updated += 1;
+            } else {
+              next.push(chip);
+              added += 1;
+            }
+          });
+          const prev = state.yours;
+          state.yours = next;
+          if (!saveYours()) {
+            state.yours = prev;
+            formError.textContent = "This browser would not keep the imported tubes.";
+            return;
+          }
+          invalidateCatalog();
+          renderOrbit();
+          formError.textContent = `Imported ${added} new, updated ${updated}.`;
+        } catch (err) {
+          formError.textContent = "Could not read that JSON file.";
+        }
+      };
+      reader.onerror = () => {
+        formError.textContent = "Could not read that file.";
+      };
+      reader.readAsText(file);
+    });
+  }
+
   document.getElementById("put").addEventListener("click", () => {
-    formError.textContent = "";
+    resetAdderForm();
     sheet.showModal();
     adder.elements.name.focus();
   });
 
   document.getElementById("cancel").addEventListener("click", () => {
-    formError.textContent = "";
+    resetAdderForm();
     sheet.close();
   });
 
   adder.addEventListener("submit", (event) => {
     event.preventDefault();
     const data = new FormData(adder);
+    const editId = String(data.get("id") || "").trim();
     const name = String(data.get("name") || "").trim().replace(/\s+/g, " ");
     const story = String(data.get("story") || "").trim();
     const kind = String(data.get("kind") || "Other");
@@ -1139,6 +1463,32 @@
     if (!["Rick", "Morty", "Family", "Other"].includes(kind)) {
       formError.textContent = "Pick a kind from the list.";
       return;
+    }
+    if (editId) {
+      const idx = state.yours.findIndex((item) => item.id === editId);
+      if (idx >= 0) {
+        const prev = state.yours[idx];
+        const nextChip = {
+          ...prev,
+          name: name.slice(0, 48),
+          short: shortName(name.slice(0, 48)),
+          kind,
+          line: leadLine(story),
+          story: story.slice(0, 1400)
+        };
+        state.yours[idx] = nextChip;
+        if (!saveYours()) {
+          state.yours[idx] = prev;
+          formError.textContent = "This browser would not keep the changes.";
+          return;
+        }
+        invalidateCatalog();
+        resetAdderForm();
+        sheet.close();
+        renderOrbit();
+        if (state.openId === editId) paintRead();
+        return;
+      }
     }
     const chip = {
       id: `y-${Date.now().toString(36)}`,
@@ -1155,9 +1505,11 @@
       formError.textContent = "This browser would not keep the tube.";
       return;
     }
-    adder.reset();
-    formError.textContent = "";
+    invalidateCatalog();
+    resetAdderForm();
     sheet.close();
+    clearTimeout(state.searchTimer);
+    state.searchTimer = 0;
     state.kind = "all";
     state.query = "";
     queryInput.value = "";
@@ -1185,7 +1537,14 @@
       }
       return;
     }
-    const count = orbit.querySelectorAll(".chip").length;
+    if ((event.key === "Enter" || event.key === " ") && !event.target.closest("button")) {
+      if (state.frontId) {
+        event.preventDefault();
+        activate(state.frontId);
+      }
+      return;
+    }
+    const count = chipNodes.length;
     if (!count || !rack.step) return;
     const step = rack.step;
     if (event.key === "ArrowRight" || event.key === "ArrowDown") {

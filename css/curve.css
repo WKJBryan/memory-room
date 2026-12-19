@@ -352,30 +352,49 @@ body {
 .ledge {
   position: absolute;
   left: 50%;
-  bottom: -6px;
+  bottom: -7px;
   z-index: 1;
   width: calc(var(--slot) * 1.08);
-  height: 11px;
+  height: 12px;
   transform: translateX(-50%);
   pointer-events: none;
-  border-radius: 1px;
-  background: linear-gradient(180deg, #3c4552 0%, #202630 28%, #10141a 78%, #07090c 100%);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #434d5b 0%, #232a34 26%, #11151b 76%, #06080b 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .16),
-    0 6px 12px rgba(0, 0, 0, .65);
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    0 8px 14px rgba(0, 0, 0, .72);
 }
 
 .ledge::before {
   content: "";
   position: absolute;
   left: 50%;
-  top: -2px;
-  width: 68%;
-  height: 4px;
+  top: -4px;
+  width: 72%;
+  height: 8px;
   transform: translateX(-50%);
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--tint) 58%, #222933);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--tint) 55%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    color-mix(in srgb, var(--tint) 75%, white) 0%,
+    color-mix(in srgb, var(--tint) 42%, #181d24) 48%,
+    rgba(6, 8, 12, .9) 100%
+  );
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--tint) 58%, transparent),
+    inset 0 1px 2px rgba(0, 0, 0, .75);
+}
+
+.ledge::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -1px;
+  width: 58%;
+  height: 5px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, .78) 0%, transparent 72%);
 }
 
 .vial {
@@ -386,54 +405,114 @@ body {
   align-items: center;
   width: 100%;
   height: 100%;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .62));
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1), filter 220ms ease;
+}
+
+.chip.is-front .vial {
+  transform: translateY(-3px) scale(1.045);
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .72));
+}
+
+.chip.is-live .vial {
+  transform: translateY(-5px) scale(1.075);
+  filter:
+    drop-shadow(0 14px 20px rgba(0, 0, 0, .78))
+    drop-shadow(0 0 14px color-mix(in srgb, var(--tint) 48%, transparent));
 }
 
 .cap,
 .base-cap {
-  width: 66%;
-  height: 9%;
-  min-height: 6px;
-  background: linear-gradient(90deg, #5a6472 0%, #8e98a6 24%, #404854 58%, #1e232a 100%);
+  position: relative;
+  width: 68%;
+  height: 9.5%;
+  min-height: 7px;
+  background: linear-gradient(
+    90deg,
+    #252a32 0%,
+    #5f6a79 14%,
+    #d2dae4 28%,
+    #8792a1 44%,
+    #3d4551 68%,
+    #1c2128 88%,
+    #46505e 100%
+  );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .45),
-    inset 0 -1px 0 rgba(0, 0, 0, .6),
-    0 1px 2px rgba(0, 0, 0, .65);
+    inset 0 1px 1px rgba(255, 255, 255, .52),
+    inset 0 -2px 2px rgba(0, 0, 0, .68),
+    0 2px 4px rgba(0, 0, 0, .65);
   z-index: 4;
 }
 
 .cap {
-  border-radius: 3px 3px 1px 1px;
-  margin-bottom: -1px;
+  border-radius: 50% / 36%;
+  margin-bottom: -4px;
+}
+
+.cap::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 54%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 36% 38%,
+    #f2f6fa 0%,
+    #aeb7c4 38%,
+    #545e6c 82%,
+    #2e343d 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .35),
+    0 1px 2px rgba(0, 0, 0, .55);
 }
 
 .base-cap {
-  height: 7%;
-  min-height: 5px;
-  border-radius: 1px 1px 3px 3px;
-  margin-top: -1px;
+  height: 8.5%;
+  min-height: 6px;
+  border-radius: 12% 12% 50% 50% / 10% 10% 48% 48%;
+  margin-top: -4px;
+  z-index: 2;
+  box-shadow:
+    inset 0 2px 2px rgba(0, 0, 0, .62),
+    inset 0 -1px 1px rgba(255, 255, 255, .28),
+    0 3px 6px rgba(0, 0, 0, .8);
 }
 
 .liquid {
   position: relative;
-  width: 62%;
+  width: 63%;
   flex: 1;
   margin-top: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 6% 0 12%;
+  padding: 9% 0 16%;
   text-align: center;
-  border-radius: 2px;
+  border-radius: 50% / 3.8%;
+  z-index: 3;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, .28) 0%, color-mix(in srgb, var(--tint) 82%, white) 8%, var(--tint) 24%, color-mix(in srgb, var(--tint) 68%, #0a0c12) 100%);
+    radial-gradient(ellipse 92% 9% at 50% 4%, rgba(255, 255, 255, .62) 0%, rgba(255, 255, 255, .08) 55%, transparent 100%),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--tint) 38%, #07090d) 0%,
+      color-mix(in srgb, var(--tint) 82%, white) 18%,
+      var(--tint) 42%,
+      color-mix(in srgb, var(--tint) 72%, #0a0c12) 76%,
+      color-mix(in srgb, var(--tint) 32%, #05070a) 92%,
+      color-mix(in srgb, var(--tint) 68%, #d6ecff) 100%
+    );
   box-shadow:
-    inset 4px 0 3px rgba(255, 255, 255, .52),
-    inset -6px 0 8px rgba(0, 0, 0, .34),
-    inset 0 4px 0 rgba(10, 14, 20, .32),
-    inset 0 0 0 1px rgba(255, 255, 255, .42),
-    0 0 12px color-mix(in srgb, var(--tint) 72%, transparent),
-    0 0 22px color-mix(in srgb, var(--tint) 32%, transparent);
+    inset 0 5px 7px rgba(0, 0, 0, .48),
+    inset 0 -6px 8px rgba(0, 0, 0, .46),
+    inset 5px 0 8px rgba(255, 255, 255, .28),
+    inset -8px 0 12px rgba(0, 0, 0, .48),
+    inset 0 0 0 1px rgba(255, 255, 255, .36),
+    0 0 12px color-mix(in srgb, var(--tint) 64%, transparent),
+    0 0 24px color-mix(in srgb, var(--tint) 28%, transparent);
 }
 
 .liquid::before {
@@ -476,7 +555,21 @@ body {
   pointer-events: none;
   border-radius: inherit;
   background:
-    linear-gradient(100deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 14%, transparent 42%, rgba(0, 0, 0, .16) 100%);
+    radial-gradient(ellipse 96% 8% at 50% 4%, rgba(255, 255, 255, .42) 0%, rgba(255, 255, 255, .1) 52%, transparent 72%),
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, .42) 0%,
+      rgba(255, 255, 255, .62) 10%,
+      rgba(255, 255, 255, .14) 17%,
+      rgba(255, 255, 255, .86) 22%,
+      rgba(255, 255, 255, .12) 25%,
+      transparent 34%,
+      transparent 58%,
+      rgba(0, 0, 0, .26) 78%,
+      rgba(0, 0, 0, .54) 90%,
+      rgba(200, 232, 255, .38) 96%,
+      rgba(0, 0, 0, .5) 100%
+    );
 }
 
 .arc {
@@ -502,11 +595,13 @@ body {
 
 .chip.is-live .liquid {
   box-shadow:
-    inset 3px 0 0 rgba(255, 255, 255, .85),
-    inset -7px 0 10px rgba(0, 0, 0, .28),
-    inset 0 0 0 1px #fff,
-    0 0 16px color-mix(in srgb, var(--tint) 90%, white),
-    0 0 28px color-mix(in srgb, var(--tint) 70%, white);
+    inset 0 5px 7px rgba(0, 0, 0, .42),
+    inset 0 -6px 8px rgba(0, 0, 0, .42),
+    inset 6px 0 10px rgba(255, 255, 255, .42),
+    inset -8px 0 12px rgba(0, 0, 0, .44),
+    inset 0 0 0 1px rgba(255, 255, 255, .86),
+    0 0 18px color-mix(in srgb, var(--tint) 88%, white),
+    0 0 34px color-mix(in srgb, var(--tint) 60%, transparent);
 }
 
 .chip.is-live .liquid::before {
@@ -667,10 +762,18 @@ body:has(.stage.reading) .spill { opacity: 0; }
   letter-spacing: 0;
   text-transform: uppercase;
   color: #16181c;
-  background: #f1ece0;
-  border-top: 1px solid rgba(255, 255, 255, .65);
-  border-bottom: 1px solid rgba(0, 0, 0, .24);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, .42);
+  background: linear-gradient(
+    90deg,
+    #b7b09d 0%,
+    #f9f5ea 22%,
+    #f0ebd9 48%,
+    #cfc7b4 78%,
+    #9f9785 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, .72);
+  border-bottom: 1px solid rgba(0, 0, 0, .32);
+  border-radius: 1px / 4px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .48);
   transform: rotate(var(--label-tilt, -1deg));
   text-shadow: none;
   font-size: 11px;
@@ -687,17 +790,20 @@ body:has(.stage.reading) .spill { opacity: 0; }
 
 .chip.is-front .liquid {
   box-shadow:
-    inset 3px 0 0 rgba(255, 255, 255, .8),
-    inset -7px 0 10px rgba(0, 0, 0, .3),
-    inset 0 0 0 1px rgba(255, 255, 255, .85),
-    0 0 16px color-mix(in srgb, var(--tint) 90%, transparent);
+    inset 0 5px 7px rgba(0, 0, 0, .42),
+    inset 0 -6px 8px rgba(0, 0, 0, .42),
+    inset 5px 0 9px rgba(255, 255, 255, .36),
+    inset -8px 0 12px rgba(0, 0, 0, .42),
+    inset 0 0 0 1px rgba(255, 255, 255, .78),
+    0 0 16px color-mix(in srgb, var(--tint) 84%, transparent);
 }
 
 .chip.is-open .liquid {
   box-shadow:
+    inset 0 5px 8px rgba(0, 0, 0, .38),
+    inset 0 -8px 14px rgba(0, 0, 0, .34),
     inset 0 0 0 2px #fff,
-    inset 0 -18px 16px rgba(0, 0, 0, .28),
-    0 0 18px #fff;
+    0 0 20px #fff;
 }
 
 .step {
@@ -794,20 +900,29 @@ body:has(.stage.reading) .spill { opacity: 0; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 30px;
-  height: 46px;
+  width: 34px;
+  height: 50px;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .65));
 }
 
 .crown-vial .cap,
 .crown-vial .base-cap {
-  width: 24px;
-  height: 6px;
-  min-height: 6px;
+  width: 26px;
+  height: 7px;
+  min-height: 7px;
+}
+
+.crown-vial .cap {
+  margin-bottom: -3px;
+}
+
+.crown-vial .base-cap {
+  margin-top: -3px;
 }
 
 .crown-vial .liquid {
-  width: 22px;
-  border-radius: 2px;
+  width: 24px;
+  border-radius: 50% / 5%;
   padding: 0;
 }
 
